@@ -1,9 +1,14 @@
 "use client";
 
 import Link from "next/link";
-import { useRef, useState } from "react";
+import { usePathname } from "next/navigation";
+import { useState } from "react";
 import { motion, AnimatePresence, useScroll, useMotionValueEvent } from "framer-motion";
-import { Menu, X, ChevronDown, MessageCircle, Facebook, Instagram, Linkedin, Youtube } from "lucide-react";
+import {
+  ChevronDown, MessageCircle, Facebook, Instagram, Linkedin, Youtube,
+  Home as HomeIcon, Info, Layers, Building2, Image as ImageIcon,
+  Quote, Newspaper, Briefcase, Phone,
+} from "lucide-react";
 import { navLinks, siteConfig } from "@/constants/site";
 // import { ThemeToggle } from "./theme-toggle";
 import { LanguageSwitcher } from "./language-switcher";
@@ -29,30 +34,43 @@ const socials = [
   {icon:Youtube,href:siteConfig.social.youtube,label:"YouTube"},
 ];
 
+// Icon for every top-level header link, so ALL of them can live directly in
+// the floating bar — no "More" button, no hidden overflow sheet.
+const iconMap: Record<string, React.ComponentType<{ className?: string; strokeWidth?: number }>> = {
+  "/": HomeIcon,
+  "/about": Info,
+  "/services": Layers,
+  "/projects": Building2,
+  "/gallery": ImageIcon,
+  "/testimonials": Quote,
+  "/blog": Newspaper,
+  "/careers": Briefcase,
+  "/contact": Phone,
+};
+
 export function Header() {
-  // const [hidden, setHidden] = useState(false);
   const [atTop, setAtTop] = useState(true);
-  const [mobileOpen, setMobileOpen] = useState(false);
-  const [mega, setMega] = useState<string|null>(null);
-  const prevY = useRef(0);
+  const [mega, setMega] = useState<string | null>(null);
   const { scrollY } = useScroll();
   const { t } = useLanguage();
+  const pathname = usePathname();
 
- useMotionValueEvent(scrollY, "change", (y) => {
-  setAtTop(y < 16);
-});
+  useMotionValueEvent(scrollY, "change", (y) => {
+    setAtTop(y < 16);
+  });
+
+  const isTabActive = (href: string) => (href === "/" ? pathname === "/" : pathname.startsWith(href));
 
   return (
     <>
-     <header
-  className="fixed inset-x-0 top-0 z-40"
-  style={{
-    background: atTop ? "transparent" : "var(--glass)",
-    backdropFilter: atTop ? "none" : "blur(24px) saturate(1.5)",
-    borderBottom: atTop ? "none" : "1px solid var(--border)",
-    transition: "background .4s, border .4s",
-  }}
-
+      <header
+        className="fixed inset-x-0 top-0 z-40"
+        style={{
+          background: atTop ? "transparent" : "var(--glass)",
+          backdropFilter: atTop ? "none" : "blur(24px) saturate(1.5)",
+          borderBottom: atTop ? "none" : "1px solid var(--border)",
+          transition: "background .4s, border .4s",
+        }}
       >
         <div className="wrap flex h-16 items-center justify-between">
           {/* Logo */}
@@ -127,52 +145,63 @@ export function Header() {
             </Link>
           </div>
 
-          {/* Mobile */}
+          {/* Mobile: logo + language only — full nav lives in the floating tab bar below */}
           <div className="flex items-center gap-2 lg:hidden">
             <LanguageSwitcher />
             {/* <ThemeToggle /> */}
-            <button onClick={() => setMobileOpen(true)} className="p-2" style={{color:"var(--ink)"}} aria-label="Open menu">
-              <Menu className="h-5 w-5" />
-            </button>
           </div>
         </div>
       </header>
 
-      {/* Mobile fullscreen */}
-      <AnimatePresence>
-        {mobileOpen && (
-          <motion.div initial={{opacity:0}} animate={{opacity:1}} exit={{opacity:0}}
-            className="fixed inset-0 z-50 flex flex-col"
-            style={{background:"var(--ink)"}}>
-            <div className="wrap flex h-16 items-center justify-between">
-              <span className="display font-bold text-white">HS Builders</span>
-              <button onClick={() => setMobileOpen(false)} aria-label="Close" style={{color:"rgba(255,255,255,.6)"}}>
-                <X className="h-5 w-5" />
-              </button>
-            </div>
-            <div className="wrap mt-8 flex-1 overflow-y-auto space-y-1">
-              {navLinks.map((link, i) => (
-                <motion.div key={link.href} initial={{opacity:0,x:-20}} animate={{opacity:1,x:0}}
-                  transition={{delay:i*.05}}>
-                  <Link href={link.href} onClick={() => setMobileOpen(false)}
-                    className="block py-4 text-xl font-medium text-white border-b"
-                    style={{borderColor:"rgba(255,255,255,.08)"}}>
+      {/* Floating iOS-style bottom tab bar (mobile only) — every header link, sliding pill, no overflow */}
+      <nav
+        className="fixed inset-x-0 bottom-0 z-40 flex justify-center lg:hidden"
+        style={{ paddingBottom: "calc(env(safe-area-inset-bottom) + 14px)" }}
+      >
+        <div
+          className="no-scrollbar flex max-w-[94vw] items-center gap-0.5 overflow-x-auto rounded-full px-1.5 py-1.5 shadow-xl"
+          style={{
+            background: "var(--glass)",
+            backdropFilter: "blur(24px) saturate(1.5)",
+            border: "1px solid var(--border)",
+            scrollbarWidth: "none",
+            msOverflowStyle: "none",
+          }}
+        >
+          {navLinks.map((link) => {
+            const active = isTabActive(link.href);
+            const Icon = iconMap[link.href] ?? HomeIcon;
+            return (
+              <Link
+                key={link.href}
+                href={link.href}
+                className="relative flex shrink-0 flex-col items-center justify-center gap-0.5 rounded-full px-3 py-2"
+                style={{ color: active ? "#fff" : "var(--ink-3)" }}
+              >
+                {active && (
+                  <motion.span
+                    layoutId="tab-pill"
+                    className="absolute inset-0 rounded-full"
+                    style={{ background: "var(--ink)" }}
+                    transition={{ type: "spring", stiffness: 700, damping: 38, mass: 0.6 }}
+                  />
+                )}
+                <span className="relative z-10 flex flex-col items-center gap-0.5">
+                  <Icon className="h-5 w-5" strokeWidth={active ? 2.4 : 2} />
+                  <span className="whitespace-nowrap text-[9px] font-medium leading-none">
                     {t(navMap[link.href] ?? link.label)}
-                  </Link>
-                </motion.div>
-              ))}
-            </div>
-            <div className="wrap py-8 flex gap-4">
-              {socials.map(({icon:Icon,href,label}) => (
-                <a key={label} href={href} target="_blank" rel="noopener noreferrer" aria-label={label}
-                  style={{color:"rgba(255,255,255,.4)"}}>
-                  <Icon className="h-4 w-4" />
-                </a>
-              ))}
-            </div>
-          </motion.div>
-        )}
-      </AnimatePresence>
+                  </span>
+                </span>
+              </Link>
+            );
+          })}
+        </div>
+      </nav>
+
+      {/* Hide the scrollbar on the floating bar without needing a global stylesheet */}
+      <style jsx global>{`
+        .no-scrollbar::-webkit-scrollbar { display: none; }
+      `}</style>
     </>
   );
 }
